@@ -9,21 +9,25 @@ message("-- use c compiler ${CMAKE_C_COMPILER}")
 message("-- use c++ compiler ${CMAKE_CXX_COMPILER}")
 
 # set compile parameter
-if (${CMAKE_C_COMPILER_ID} STREQUAL GNU)
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra")
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
-elseif (${CMAKE_C_COMPILER_ID} MATCHES Clang)
-    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -Wextra -Wno-missing-field-initializers")
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wno-missing-field-initializers")
-elseif (${CMAKE_C_COMPILER_ID} STREQUAL MSVC)
-    add_definitions(-D_CRT_SECURE_NO_WARNINGS=1 -D_UNICODE -DUNICODE)
-	add_compile_options("$<$<C_COMPILER_ID:MSVC>:/utf-8>")
-	add_compile_options("$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
-	add_compile_options("$<$<CXX_COMPILER_ID:MSVC>:/Zc:__cplusplus>")
-	add_compile_options("$<$<CXX_COMPILER_ID:MSVC>:/std:c++20>")
-endif()
+foreach(lang IN ITEMS C CXX)
+    if(${CMAKE_${lang}_COMPILER_ID} STREQUAL GNU)
+        set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} -Wall -Wextra -Wno-maybe-uninitialized")
+    elseif(${CMAKE_${lang}_COMPILER_ID} MATCHES Clang)
+        set(CMAKE_${lang}_FLAGS "${CMAKE_${lang}_FLAGS} -Wall -Wextra -Wno-missing-field-initializers")
+    elseif(${CMAKE_${lang}_COMPILER_ID} STREQUAL MSVC)
+        add_compile_options("$<$<${lang}_COMPILER_ID:MSVC>:/utf-8>")
+        if (${lang} STREQUAL CXX)
+            add_compile_options("$<$<CXX_COMPILER_ID:MSVC>:/Zc:__cplusplus>")
+            add_compile_options("$<$<CXX_COMPILER_ID:MSVC>:/std:c++20>")
+        endif()
+        if(NOT msvc_definitions_added)
+            set(msvc_definitions_added TRUE)
+            add_definitions(-D_CRT_SECURE_NO_WARNINGS=1 -D_UNICODE -DUNICODE)
+        endif()
+    endif()
+endforeach()
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 message("-- c compiler support features: ")
@@ -82,6 +86,8 @@ else()
 endif()
 
 set(benchmark_quill ON CACHE BOOL "generate benchmark: quill")
+
+set(benchmark_slimlog ON CACHE BOOL "generate benchmark: slimlog")
 
 if (APPLE OR WIN32)
 	set(benchmark_reckless OFF CACHE BOOL "generate benchmark: reckless")
@@ -294,6 +300,18 @@ if (benchmark_quill)
 	FetchContent_MakeAvailable(quill)
 endif()
 
+if (benchmark_slimlog)
+	message("# fetch slimlog")
+	FetchContent_Declare(
+		slimlog
+		GIT_REPOSITORY https://github.com/polter-rnd/slimlog.git
+		GIT_TAG master
+		GIT_SHALLOW TRUE
+		GIT_PROGRESS TRUE
+		)
+	FetchContent_MakeAvailable(slimlog)
+endif()
+
 if (benchmark_reckless)
 	message("# fetch reckless")
 	FetchContent_Declare(
@@ -392,6 +410,12 @@ if (benchmark_quill)
 	target_link_libraries(gbenchmark_quill_bounded_dropping quill)
 endif()
 
+if (benchmark_slimlog)
+	add_gbench(slimlog ${gbenchmark_dir}/cpp/slimlog)
+	add_dependencies(gbenchmark_slimlog slimlog)
+	target_link_libraries(gbenchmark_slimlog slimlog::slimlog)
+endif()
+
 if (benchmark_reckless)
 	add_gbench(reckless ${gbenchmark_dir}/cpp/reckless)
 	add_dependencies(gbenchmark_reckless reckless)
@@ -421,4 +445,5 @@ message("# benchmark loguru: ${benchmark_loguru}")
 message("# benchmark nanolog: ${benchmark_nanolog}")
 message("# benchmark reckless: ${benchmark_reckless}")
 message("# benchmark spdlog: ${benchmark_spdlog}")
+message("# benchmark slimlog: ${benchmark_slimlog}")
 message("# --------------------------------")

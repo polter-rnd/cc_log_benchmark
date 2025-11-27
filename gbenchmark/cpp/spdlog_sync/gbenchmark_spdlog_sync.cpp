@@ -33,10 +33,11 @@ public:
 	{
 		std::call_once(init_flag, []() {
 			try {
-				auto logger = spdlog::basic_logger_mt(
+                auto logger = spdlog::basic_logger_mt(
 					"root", "logs/gbenchmark_spdlog_sync.log", true);
 				logger->set_level(spdlog::level::debug);
-				logger->set_pattern("%l|%E.%F|%s|%!|%t - %v");
+				// |%Y-%m-%d %X
+				logger->set_pattern("%l|%Y-%m-%d %X|%s:%#|%!|%t - %v");
 
 				spdlog::set_default_logger(logger);
 			} catch (const spdlog::spdlog_ex &ex) {
